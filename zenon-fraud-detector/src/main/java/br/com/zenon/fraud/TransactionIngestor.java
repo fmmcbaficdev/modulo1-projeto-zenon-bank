@@ -11,9 +11,13 @@ import java.util.Optional;
 
 public class TransactionIngestor {
 
-    private static final int MAX_TRANSACTIONS = 1000;
+    private static final int DEFAULT_LIMIT = 1_000;
 
     public List<Transaction> read(String fileName) {
+        return read(fileName, DEFAULT_LIMIT);
+    }
+
+    public List<Transaction> read(String fileName, int maxTransactions) {
         File file = resolveFile(fileName);
         List<Transaction> transactions = new ArrayList<>();
 
@@ -21,7 +25,7 @@ public class TransactionIngestor {
             reader.readLine();
 
             String line;
-            while ((line = reader.readLine()) != null && transactions.size() < MAX_TRANSACTIONS) {
+            while ((line = reader.readLine()) != null && transactions.size() < maxTransactions) {
                 if (line.isBlank()) {
                     continue;
                 }
