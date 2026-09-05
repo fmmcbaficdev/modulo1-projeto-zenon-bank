@@ -10,7 +10,7 @@ import java.util.Optional;
 public class TransactionSQLRepository implements TransactionRepository {
 
     private static final String JDBC_URL =
-            "jdbc:mysql://localhost:3306/zenon?allowPublicKeyRetrieval=true&useSSL=false";
+            "jdbc:mysql://localhost:3306/zenon?allowPublicKeyRetrieval=true&useSSL=false&rewriteBatchedStatements=true&useServerPrepStmts=false";
     private static final String USER = "root";
     private static final String PASSWORD = "senha123";
 
@@ -63,6 +63,59 @@ public class TransactionSQLRepository implements TransactionRepository {
         } catch (SQLException e) {
             throw new RuntimeException("Falha ao confirmar transacao no MySQL", e);
         }
+    }
+
+    @Override
+    public void saveAll(java.util.List<Transaction> transactions) {
+        if (transactions.isEmpty()) {
+            return;
+        }
+        try (Connection batchConnection = openConnection();
+             PreparedStatement statement = batchConnection.prepareStatement(INSERT_SQL)) {
+            batchConnection.setAutoCommit(false);
+            for (Transaction transaction : transactions) {
+                bind(statement, transaction);
+                statement.addBatch();
+            }
+            statement.executeBatch();
+            batchConnection.commit();
+        } catch (SQLException e) {
+            throw new RuntimeException("Falha ao salvar lote de transacoes", e);
+        }
+    }
+
+    public void truncate() {
+        try (Connection batchConnection = openConnection();
+             PreparedStatement statement = batchConnection.prepareStatement("TRUNCATE TABLE TRANSACTIONS")) {
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Falha ao limpar TRANSACTIONS", e);
+        }
+    }
+
+    public IngestionTotals totals() {
+        String sql = "SELECT COUNT(*) AS total, COALESCE(SUM(is_fraud), 0) AS frauds, COALESCE(SUM(amount), 0) AS amount FROM TRANSACTIONS";
+        try (Connection batchConnection = openConnection();
+             PreparedStatement statement = batchConnection.prepareStatement(sql);
+             ResultSet resultSet = statement.executeQuery()) {
+            resultSet.next();
+            return new IngestionTotals(
+                    resultSet.getLong("total"),
+                    resultSet.getLong("frauds"),
+                    resultSet.getBigDecimal("amount")
+            );
+        } catch (SQLException e) {
+            throw new RuntimeException("Falha ao consultar totais", e);
+        }
+    }
+
+    public static Connection openConnection() throws SQLException {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("Driver MySQL nao encontrado", e);
+        }
+        return DriverManager.getConnection(JDBC_URL, USER, PASSWORD);
     }
 
     @Override
