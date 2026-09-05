@@ -1,0 +1,20 @@
+services:
+  db.zenon:
+    image: mysql:9
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: senha123
+      MYSQL_DATABASE: zenon
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql.zenon:/var/lib/mysql
+      - ./script.sql:/docker-entrypoint-initdb.d/01-script.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-psenha123", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mysql.zenon:

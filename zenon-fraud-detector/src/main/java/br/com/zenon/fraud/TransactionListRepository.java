@@ -20,4 +20,9 @@ public class TransactionListRepository implements TransactionRepository {
         }
         return Optional.empty();
     }
+
+    @Override
+    public void save(Transaction transaction) {
+        transactions.add(transaction);
+    }
 }
