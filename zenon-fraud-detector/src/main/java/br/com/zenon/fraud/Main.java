@@ -1,41 +1,46 @@
 package br.com.zenon.fraud;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
 public class Main {
 
     private static final String PAYSIM_CSV = "data/PS_20174392719_1491204439457_log.csv";
-    private static final int LINES_TO_LOAD = 50_000;
+    private static final int LINES_TO_LOAD = 100_000;
+    private static final String EXISTING_CLIENT = "C1231006815";
+    private static final String MISSING_CLIENT = "C12345";
+    private static final String WORST_CASE_CLIENT = "C1868032458";
 
     public static void main(String[] args) {
         TransactionIngestor ingestor = new TransactionIngestor();
         List<Transaction> transactions = ingestor.read(PAYSIM_CSV, LINES_TO_LOAD);
-        FraudAnalyzer analyzer = new FraudAnalyzer(transactions);
 
-        System.out.println("1. Total de Fraudes: " + analyzer.totalFrauds());
+        TransactionRepository listRepository = new TransactionListRepository(transactions);
+        printSearch(listRepository, MISSING_CLIENT);
+        printSearch(listRepository, EXISTING_CLIENT);
 
-        System.out.println("2. Top 3 Fraudes de Maior Valor:");
-        for (BigDecimal amount : analyzer.topFraudAmounts(3)) {
-            System.out.println(formatAmount(amount));
-        }
+        long listNanos = measureLookup(listRepository, WORST_CASE_CLIENT);
+        System.out.printf("List (pior caso %s): %d ns (%.3f ms)%n",
+                WORST_CASE_CLIENT, listNanos, listNanos / 1_000_000.0);
 
-        System.out.println("3. Clientes Suspeitos:");
-        for (String client : analyzer.topSuspiciousClients(5)) {
-            System.out.println(client);
-        }
-
-        System.out.println("4. Prejuízo Total: " + formatAmount(analyzer.totalLoss()));
-
-        System.out.println("5. Fraudes por Tipo:");
-        for (Map.Entry<TransactionType, Long> entry : analyzer.fraudsByType().entrySet()) {
-            System.out.println(" - " + entry.getKey() + ": " + entry.getValue());
-        }
+        TransactionRepository mapRepository = new TransactionMapRepository(transactions);
+        long mapNanos = measureLookup(mapRepository, WORST_CASE_CLIENT);
+        System.out.printf("Map  (mesmo cliente %s): %d ns (%.3f ms)%n",
+                WORST_CASE_CLIENT, mapNanos, mapNanos / 1_000_000.0);
+        System.out.printf("Map foi %.1fx mais rapido que List%n",
+                (double) listNanos / mapNanos);
     }
 
-    private static String formatAmount(BigDecimal amount) {
-        return amount.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    private static void printSearch(TransactionRepository repository, String originName) {
+        Optional<Transaction> found = repository.findByOriginName(originName);
+        System.out.println(found
+                .map(Transaction::toString)
+                .orElse("Transação não encontrada para o cliente " + originName));
+    }
+
+    private static long measureLookup(TransactionRepository repository, String originName) {
+        long start = System.nanoTime();
+        repository.findByOriginName(originName);
+        return System.nanoTime() - start;
     }
 }

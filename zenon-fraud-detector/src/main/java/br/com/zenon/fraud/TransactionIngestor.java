@@ -11,7 +11,7 @@ import java.util.Optional;
 
 public class TransactionIngestor {
 
-    private static final int DEFAULT_LIMIT = 1_000;
+    private static final int DEFAULT_LIMIT = 100_000;
 
     public List<Transaction> read(String fileName) {
         return read(fileName, DEFAULT_LIMIT);
